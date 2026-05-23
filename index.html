@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TradeVibe Terminal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-main: #07090e;
+            --panel-blur: rgba(15, 22, 36, 0.7);
+            --border-glow: rgba(255, 255, 255, 0.06);
+            --neon-blue: #00B0FF;
+            --neon-green: #00E676;
+            --neon-gold: #FFD600;
+            --text-muted: #64748B;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0; padding: 0;
+            user-select: none; -webkit-user-select: none;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: #fff;
+            overflow: hidden;
+            width: 100vw; height: 100vh;
+            background-image: radial-gradient(circle at 50% -20%, #171e33 0%, var(--bg-main) 75%);
+        }
+
+        .app-wrapper {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            justify-content: space-between;
+            padding: 20px 16px;
+        }
+
+        /* Премиум Хедер */
+        .main-header {
+            background: var(--panel-blur);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border-glow);
+            border-radius: 24px;
+            padding: 22px;
+            text-align: center;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+        }
+
+        .main-header h1 {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .balance-num {
+            font-size: 38px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #ffffff 40%, #cbd5e1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .networth-num {
+            font-size: 12px;
+            color: var(--neon-green);
+            font-weight: 600;
+            margin-top: 4px;
+        }
+
+        /* Основная рабочая область */
+        .viewport {
+            flex-grow: 1;
+            margin: 20px 0;
+            overflow-y: auto;
+        }
+
+        .pane { display: none; height: 100%; }
+        .pane.active { display: flex; flex-direction: column; }
+
+        /* Сетка контрактов */
+        .contracts-grid { display: flex; flex-direction: column; gap: 14px; }
+
+        .contract-card {
+            height: 115px;
+            border-radius: 20px;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid var(--border-glow);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 22px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .contract-card:active { transform: scale(0.97); }
+
+        .card-img {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            object-fit: cover; opacity: 0.3; z-index: 1;
+        }
+
+        .card-dimmer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(90deg, #07090e 50%, transparent);
+            z-index: 2;
+        }
+
+        .card-text { position: relative; z-index: 3; }
+        .card-text h3 { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+        .card-text p { font-size: 12px; color: var(--text-muted); }
+
+        .reward-tag {
+            position: relative; z-index: 3;
+            background: rgba(0, 230, 118, 0.12);
+            border: 1px solid rgba(0, 230, 118, 0.25);
+            color: var(--neon-green);
+            padding: 8px 14px; border-radius: 14px;
+            font-size: 13px; font-weight: 700;
+        }
+
+        /* Экраны задач */
+        .game-terminal {
+            display: none; flex-direction: column; height: 100%;
+            background: var(--panel-blur); border: 1px solid var(--border-glow);
+            border-radius: 24px; padding: 20px; backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+
+        .term-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 20px; font-size: 13px; font-weight: 700; color: var(--text-muted);
+        }
+
+        .term-close {
+            background: rgba(255,255,255,0.04); border: 1px solid var(--border-glow);
+            color: #fff; padding: 6px 14px; border-radius: 10px; cursor: pointer;
+        }
+
+        .render-zone {
+            flex-grow: 1; position: relative; border-radius: 16px;
+            overflow: hidden; display: flex; justify-content: center; align-items: center;
+            background: rgba(0,0,0,0.2);
+        }
+
+        /* Физика коробки */
+        .box-item {
+            width: 76px; height: 76px;
+            background: linear-gradient(135deg, #d4a373, #a98467);
+            border-radius: 16px; position: absolute; bottom: 25px; left: 25px;
+            display: flex; justify-content: center; align-items: center; font-size: 28px;
+            box-shadow: 0 12px 24px rgba(0,0,0,0.5); touch-action: none; cursor: grab;
+        }
+
+        .drop-target {
+            width: 105px; height: 105px;
+            border: 2px dashed var(--neon-blue); background: rgba(0, 176, 255, 0.02);
+            border-radius: 20px; position: absolute; top: 25px; right: 25px;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            font-size: 11px; color: var(--neon-blue); font-weight: 700; text-align: center;
+        }
+
+        /* Тапалка */
+        .core-clicker {
+            width: 150px; height: 150px;
+            background: linear-gradient(135deg, #00B0FF, #0044FF);
+            border-radius: 45px; display: flex; justify-content: center; align-items: center;
+            font-size: 52px; cursor: pointer; transition: transform 0.05s;
+            box-shadow: 0 0 40px rgba(0, 176, 255, 0.3);
+        }
+        .core-clicker:active { transform: scale(0.93); }
+
+        .click-pop {
+            position: absolute; color: var(--neon-green); font-weight: 800; font-size: 22px;
+            pointer-events: none; animation: popUp 0.5s ease-out forwards;
+        }
+        @keyframes popUp {
+            0% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(-60px); }
+        }
+
+        /* Профиль */
+        .profile-view {
+            background: var(--panel-blur); border: 1px solid var(--border-glow);
+            border-radius: 24px; padding: 24px; text-align: center;
+        }
+
+        .p-avatar {
+            width: 74px; height: 74px; background: linear-gradient(135deg, #1e293b, #0f172a);
+            border-radius: 50%; margin: 0 auto 14px auto;
+            display: flex; justify-content: center; align-items: center; font-size: 30px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .p-badge {
+            display: inline-block; background: rgba(255, 214, 0, 0.08);
+            border: 1px solid rgba(255, 214, 0, 0.2); padding: 5px 14px;
+            border-radius: 100px; font-size: 11px; font-weight: 700; color: var(--neon-gold);
+            margin-top: 6px; text-transform: uppercase;
+        }
+
+        .p-stats { margin-top: 25px; display: flex; flex-direction: column; gap: 14px; }
+        .p-row {
+            display: flex; justify-content: space-between; font-size: 14px;
+            padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.03);
+        }
+
+        /* Навигация */
+        .nav-dock {
+            background: var(--panel-blur); border: 1px solid var(--border-glow);
+            border-radius: 24px; display: flex; padding: 6px;
+        }
+
+        .nav-btn {
+            flex: 1; display: flex; flex-direction: column; align-items: center;
+            padding: 10px 0; color: var(--text-muted); cursor: pointer;
+            font-size: 11px; font-weight: 700; gap: 4px; transition: color 0.2s;
+        }
+
+        .nav-btn.active { color: var(--neon-blue); }
+        .nav-btn i { font-size: 20px; font-style: normal; }
+    </style>
+</head>
+<body>
+
+    <div class="app-wrapper">
+        
+        <div class="main-header">
+            <h1>Доступные Средства</h1>
+            <div class="balance-num" id="balance-val">$0.00</div>
+            <div class="networth-num" id="networth-val">Капитал: Загрузка...</div>
+        </div>
+
+        <div class="viewport">
+            <div id="pane-earn" class="pane active">
+                <div class="contracts-grid" id="menu-contracts">
+                    
+                    <div class="contract-card" onclick="openContract('boxes')">
+                        <img class="card-img" src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=400&q=80">
+                        <div class="card-dimmer"></div>
+                        <div class="card-text">
+                            <h3>Логистический узел</h3>
+                            <p>Сортировка контейнеров на складе</p>
+                        </div>
+                        <span class="reward-tag">+$50.00</span>
+                    </div>
+
+                    <div class="contract-card" onclick="openContract('clicker')">
+                        <img class="card-img" src="https://images.unsplash.com/photo-1639762681485-074b7f938ba0?auto=format&fit=crop&w=400&q=80">
+                        <div class="card-dimmer"></div>
+                        <div class="card-text">
+                            <h3>Крипто-магистраль</h3>
+                            <p>Подписание блоков транзакций вручную</p>
+                        </div>
+                        <span class="reward-tag">+$10.00 / т</span>
+                    </div>
+
+                </div>
+
+                <div class="game-terminal" id="term-boxes">
+                    <div class="term-header">
+                        <span>📦 ТЕРМИНАЛ: СКЛАД</span>
+                        <button class="term-close" onclick="closeContract()">Выйти</button>
+                    </div>
+                    <div class="render-zone" id="zone-warehouse">
+                        <div class="drop-target">ПРИЕМНИК<br>📥</div>
+                        <div class="box-item" id="drag-box">📦</div>
+                    </div>
+                </div>
+
+                <div class="game-terminal" id="term-clicker">
+                    <div class="term-header">
+                        <span>⚡️ СЕТЕВОЙ КОР</span>
+                        <button class="term-close" onclick="closeContract()">Выйти</button>
+                    </div>
+                    <div class="render-zone" id="zone-click">
+                        <div class="core-clicker" id="click-node">🔮</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="pane-profile" class="pane">
+                <div class="profile-view">
+                    <div class="p-avatar">👑</div>
+                    <h2 id="p-name" style="font-size:22px; font-weight:800;">Загрузка...</h2>
+                    <div class="p-badge" id="p-rank">Трейдер</div>
+                    
+                    <div class="p-stats">
+                        <div class="p-row">
+                            <span style="color:var(--text-muted)">Штат сотрудников:</span>
+                            <span style="font-weight:700" id="p-emps">0 чел.</span>
+                        </div>
+                        <div class="p-row">
+                            <span style="color:var(--text-muted)">Управляющий брокер:</span>
+                            <span style="font-weight:700; color:var(--neon-gold)" id="p-broker">Нет</span>
+                        </div>
+                        <div class="p-row">
+                            <span style="color:var(--text-muted)">Показатель удачи:</span>
+                            <span style="font-weight:700; color:var(--neon-blue)" id="p-luck">0%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="nav-dock">
+            <div class="nav-btn active" onclick="switchTab('earn', this)">
+                <i>⚡️</i><span>Контракты</span>
+            </div>
+            <div class="nav-btn" onclick="switchTab('profile', this)">
+                <i>👤</i><span>Профиль</span>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // ВАЖНО: Когда запустишь ngrok, вставь сгенерированный URL сюда (например, "https://xxxx.ngrok-free.app/api")
+        const API_BASE = "http://localhost:8000/api"; 
+
+        let userId = 12345678; // Тестовый ID для ПК
+
+        // Подключаем Telegram SDK
+        if (window.Telegram && window.Telegram.WebApp) {
+            const tg = window.Telegram.WebApp;
+            tg.ready();
+            tg.expand();
+            if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+                userId = tg.initDataUnsafe.user.id;
+            }
+        }
+
+        // Загрузка актуальных данных из твоей БД через FastAPI
+        async function syncData() {
+            try {
+                const res = await fetch(`${API_BASE}/profile/${userId}`);
+                const data = await res.json();
+                if (data.status === "success") {
+                    document.getElementById('balance-val').innerText = `$${data.balance.toLocaleString('en-US', {minimumFractionDigits: 2})}`;
+                    document.getElementById('networth-val').innerText = `Чистая стоимость: $${data.net_worth.toLocaleString('en-US', {minimumFractionDigits: 2})}`;
+                    document.getElementById('p-name').innerText = data.username;
+                    document.getElementById('p-emps').innerText = `${data.company_emps} чел.`;
+                    document.getElementById('p-broker').innerText = data.broker_name ? `[${data.broker_rarity}] ${data.broker_name}` : "Не нанят";
+                    document.getElementById('p-luck').innerText = `${data.broker_luck}%`;
+
+                    let r = "🐹 Хомяк";
+                    if(data.balance > 100000) r = "👑 Владелец мира";
+                    else if(data.balance > 25000) r = "🐺 Волк с Уолл-Стрит";
+                    else if(data.balance > 5000) r = "📈 Инвестор";
+                    document.getElementById('p-rank').innerText = r;
+                }
+            } catch (e) { console.log("Бэкенд пока недоступен, работаем в тест-режиме"); }
+        }
+
+        // Отправка заработка на бэкенд
+        async function commitEarn(gold) {
+            try {
+                const res = await fetch(`${API_BASE}/earn`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ user_id: userId, reward: gold })
+                });
+                const data = await res.json();
+                if(data.status === "success") {
+                    document.getElementById('balance-val').innerText = `$${data.new_balance.toLocaleString('en-US', {minimumFractionDigits: 2})}`;
+                }
+            } catch (e) { console.log("Автономный режим: кэш не засинкался"); }
+        }
+
+        function switchTab(id, btn) {
+            document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`pane-${id}`).classList.add('active');
+            btn.classList.add('active');
+            closeContract();
+            if(id === 'profile') syncData();
+        }
+
+        function openContract(id) {
+            document.getElementById('menu-contracts').style.display = 'none';
+            document.getElementById(`term-${id}`).style.display = 'flex';
+            if(id === 'boxes') initBoxPhysics();
+        }
+
+        function closeContract() {
+            document.querySelectorAll('.game-terminal').forEach(t => t.style.display = 'none');
+            document.getElementById('menu-contracts').style.display = 'flex';
+        }
+
+        /* МЕХАНИКА СКЛАДА */
+        function initBoxPhysics() {
+            const box = document.getElementById('drag-box');
+            const zone = document.getElementById('zone-warehouse');
+            const target = document.querySelector('.drop-target');
+            
+            box.style.bottom = '25px'; box.style.left = '25px'; box.style.top = 'auto';
+            let dragging = false;
+
+            box.onpointerdown = (e) => { dragging = true; box.setPointerCapture(e.pointerId); };
+            box.onpointermove = (e) => {
+                if(!dragging) return;
+                const rect = zone.getBoundingClientRect();
+                let x = e.clientX - rect.left - 38;
+                let y = e.clientY - rect.top - 38;
+                x = Math.max(0, Math.min(x, rect.width - 76));
+                y = Math.max(0, Math.min(y, rect.height - 76));
+                box.style.left = x + 'px'; box.style.top = y + 'px';
+
+                const tR = target.getBoundingClientRect();
+                const bR = box.getBoundingClientRect();
+
+                if (bR.left < tR.right && bR.right > tR.left && bR.top < tR.bottom && bR.bottom > tR.top) {
+                    dragging = false; box.releasePointerCapture(e.pointerId);
+                    commitEarn(50.00);
+                    setTimeout(() => { box.style.left = '25px'; box.style.top = 'auto'; box.style.bottom = '25px'; }, 200);
+                }
+            };
+            box.onpointerup = () => dragging = false;
+        }
+
+        /* МЕХАНИКА ТАПАЛКА */
+        const node = document.getElementById('click-node');
+        const zoneClick = document.getElementById('zone-click');
+
+        node.addEventListener('pointerdown', (e) => {
+            commitEarn(10.00);
+            const rect = zoneClick.getBoundingClientRect();
+            const pop = document.createElement('div');
+            pop.className = 'click-pop'; pop.innerText = '+$10';
+            pop.style.left = (e.clientX - rect.left) + 'px';
+            pop.style.top = (e.clientY - rect.top) + 'px';
+            zoneClick.appendChild(pop);
+            setTimeout(() => pop.remove(), 500);
+        });
+
+        // Первый запуск
+        syncData();
+    </script>
+</body>
+</html>
